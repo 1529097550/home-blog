@@ -11,11 +11,12 @@
   Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self'
 
 # ----------------------------
-# 静态资源长缓存
-# 注意：改了 css/js 记得改文件名或问号参数，否则浏览器会用旧缓存
+# 静态资源配置
+# 不使用 immutable：那会让浏览器永久缓存，改了 css/js 也拿不到新版。
+# 改为协商缓存，未变更时返回 304，变更后立即拿到新文件。
 # ----------------------------
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=0, must-revalidate
 
 # ----------------------------
 # HTML 短缓存，保证改动尽快生效
