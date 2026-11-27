@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文章管理 · 博客后台</title>
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="/assets/style.css">
+<style>
+  .admin-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 1rem; flex-wrap: wrap;
+    padding-block: 2rem 1.25rem;
+  }
+  .admin-head h1 { margin: 0; font-size: 1.6rem; font-weight: 660; letter-spacing: -.01em; }
+  .admin-actions { display: flex; gap: .5rem; align-items: center; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: .4rem;
+    padding: .5rem .9rem; font: inherit; font-size: .88rem; font-weight: 540;
+    border: 1px solid var(--rule); border-radius: var(--radius-sm);
+    background: var(--card); color: var(--text); cursor: pointer;
+    text-decoration: none; transition: all .15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { opacity: .88; color: #fff; }
+  .btn-danger:hover { border-color: #d92d20; color: #d92d20; }
+
+  .stats { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 1.5rem;
+           font-size: .85rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .stats b { color: var(--text); font-weight: 620; }
+
+  .admin-list { list-style: none; margin: 0 0 3rem; padding: 0; display: grid; gap: .65rem; }
+  .admin-item {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 1rem; padding: 1rem 1.15rem;
+    background: var(--card); border: 1px solid var(--rule);
+    border-radius: var(--radius-sm); transition: border-color .15s;
+  }
+  .admin-item:hover { border-color: var(--accent); }
+  .admin-item-main { min-width: 0; flex: 1; }
+  .admin-item h2 { margin: 0 0 .3rem; font-size: 1.02rem; font-weight: 600; line-height: 1.4; }
+  .admin-item h2 a { color: inherit; text-decoration: none; }
+  .admin-item h2 a:hover { color: var(--accent); }
+  .admin-item .meta {
+    display: flex; flex-wrap: wrap; gap: .45rem; align-items: center;
+    font-size: .78rem; color: var(--text-muted); font-variant-numeric: tabular-nums;
+  }
+  .badge {
+    display: inline-block; padding: .05rem .45rem; border-radius: 4px;
+    font-size: .72rem; font-weight: 560;
+  }
+  .badge-draft { background: #fef0c7; color: #93370d; }
+  .badge-pub { background: #d1fadf; color: #05603a; }
+  @media (prefers-color-scheme: dark) {
+    .badge-draft { background: #4e3006; color: #fec84b; }
+    .badge-pub   { background: #08361f; color: #6ce9a6; }
+  }
+  .admin-item-ops { display: flex; gap: .35rem; flex-shrink: 0; }
+  .admin-item-ops .btn { padding: .3rem .6rem; font-size: .8rem; }
+
+  .empty { padding: 3rem 1rem; text-align: center; color: var(--text-muted);
+           border: 1px dashed var(--rule); border-radius: var(--radius); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="admin-head">
+    <h1>文章管理</h1>
+    <div class="admin-actions">
+      <a class="btn" href="/" target="_blank">查看站点</a>
+      <a class="btn btn-primary" href="/admin/editor.html">+ 新建文章</a>
+      <button class="btn btn-danger" id="logout">退出</button>
+    </div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+  <ul class="admin-list" id="list"></ul>
+</main>
+
+<script>
+const listEl = document.getElementById("list");
+const statsEl = document.getElementById("stats");
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+async function load() {
+  const r = await fetch("/api/posts");
+  if (r.status === 401) return location.href = "/admin/login.html";
+  const posts = await r.json();
+
+  const pub = posts.filter(p => p.status === "published").length;
+  const draft = posts.length - pub;
+  const views = posts.reduce((a, p) => a + (p.views || 0), 0);
+
+  statsEl.innerHTML = `<span>共 <b>${posts.length}</b> 篇</span>
+    <span>已发布 <b>${pub}</b></span>
+    <span>草稿 <b>${draft}</b></span>
+    <span>总浏览 <b>${views}</b></span>`;
+
+  if (!posts.length) {
+    listEl.innerHTML = `<div class="empty">还没有文章，点右上角「新建文章」开始写吧。</div>`;
+    return;
+  }
+
+  listEl.innerHTML = posts.map(p => `
+    <li class="admin-item">
+      <div class="admin-item-main">
+        <h2><a href="/admin/editor.html?id=${p.id}">${esc(p.title)}</a></h2>
+        <div class="meta">
+          <span class="badge ${p.status === "published" ? "badge-pub" : "badge-draft"}">
+            ${p.status === "published" ? "已发布" : "草稿"}
+          </span>
+          <span>${esc((p.created_at || "").slice(0, 10))}</span>
+          <span>·</span>
+          <span>${p.readingTime} 分钟</span>
+          <span>·</span>
+          <span>${p.views} 浏览</span>
+          <span>·</span>
+          <span>/p/${esc(p.slug)}</span>
+          ${p.tags.length ? `<span>·</span>` + p.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("") : ""}
+        </div>
+      </div>
+      <div class="admin-item-ops">
+        ${p.status === "published" ? `<a class="btn" href="/p/${encodeURIComponent(p.slug)}" target="_blank">预览</a>` : ""}
+        <a class="btn" href="/admin/editor.html?id=${p.id}">编辑</a>
+        <button class="btn btn-danger" data-del="${p.id}" data-title="${esc(p.title)}">删除</button>
+      </div>
+    </li>`).join("");
+}
+
+listEl.addEventListener("click", async e => {
+  const btn = e.target.closest("[data-del]");
+  if (!btn) return;
+  if (!confirm(`确定删除《${btn.dataset.title}》？此操作不可撤销。`)) return;
+  const r = await fetch(`/api/posts/${btn.dataset.del}`, { method: "DELETE" });
+  if (r.ok) load();
+  else alert("删除失败");
+});
+
+document.getElementById("logout").addEventListener("click", async () => {
+  await fetch("/api/logout", { method: "POST" });
+  location.href = "/admin/login.html";
+});
+
+load();
+</script>
+</body>
+</html>

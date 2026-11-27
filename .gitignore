@@ -13,3 +13,12 @@ desktop.ini
 
 # 部署产物
 my-home-blog-deploy.zip
+
+# 服务端：数据与依赖
+server/data/
+server/backups/
+server/node_modules/
+server/.env
+server/_out.log
+server/_err.log
+server/package-lock.json

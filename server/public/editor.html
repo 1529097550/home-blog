@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>写作 · 博客后台</title>
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="/assets/style.css">
+<style>
+  body { overflow-x: hidden; }
+  .editor-wrap { padding-block: 1.5rem 3rem; }
+
+  .editor-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem;
+  }
+  .editor-bar h1 { margin: 0; font-size: 1.35rem; font-weight: 640; }
+  .editor-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: .35rem;
+    padding: .48rem .85rem; font: inherit; font-size: .86rem; font-weight: 540;
+    border: 1px solid var(--rule); border-radius: var(--radius-sm);
+    background: var(--card); color: var(--text); cursor: pointer;
+    text-decoration: none; transition: all .15s; white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { opacity: .88; color: #fff; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  .meta-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: .85rem;
+    margin-bottom: 1rem;
+  }
+  @media (max-width: 640px) { .meta-grid { grid-template-columns: 1fr; } }
+
+  .field label {
+    display: block; font-size: .8rem; color: var(--text-muted);
+    margin-bottom: .3rem; font-weight: 500;
+  }
+  .field input {
+    width: 100%; padding: .55rem .75rem; font: inherit; font-size: .92rem;
+    color: var(--text); background: var(--card);
+    border: 1px solid var(--rule); border-radius: var(--radius-sm);
+  }
+  .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .field .hint { font-size: .74rem; color: var(--text-muted); margin-top: .25rem; }
+
+  .split {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;
+    min-height: 60vh;
+  }
+  @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+
+  .pane {
+    display: flex; flex-direction: column;
+    border: 1px solid var(--rule); border-radius: var(--radius);
+    background: var(--card); overflow: hidden;
+  }
+  .pane-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: .5rem .85rem; font-size: .78rem; color: var(--text-muted);
+    border-bottom: 1px solid var(--rule); background: var(--bg-soft);
+  }
+  .pane-head .tools { display: flex; gap: .3rem; }
+  .pane-head button {
+    padding: .15rem .45rem; font: inherit; font-size: .74rem;
+    border: 1px solid var(--rule); border-radius: 4px;
+    background: var(--card); color: var(--text-muted); cursor: pointer;
+  }
+  .pane-head button:hover { color: var(--accent); border-color: var(--accent); }
+
+  #md {
+    flex: 1; width: 100%; min-height: 58vh; padding: 1rem;
+    font: .92rem/1.75 "JetBrains Mono", ui-monospace, Consolas, monospace;
+    color: var(--text); background: transparent; border: 0;
+    resize: vertical; tab-size: 2;
+  }
+  #md:focus { outline: none; }
+
+  .preview {
+    flex: 1; padding: 1rem 1.25rem; overflow-y: auto;
+    min-height: 58vh; max-height: 80vh;
+  }
+  .preview .article-body { padding-bottom: 0; }
+
+  .status-line {
+    display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+    font-size: .8rem; color: var(--text-muted); margin-top: .9rem;
+  }
+  .dot-ok { width: .45rem; height: .45rem; border-radius: 50%; background: #12b76a; display: inline-block; }
+  .dot-warn { width: .45rem; height: .45rem; border-radius: 50%; background: #f79009; display: inline-block; }
+  .toast {
+    position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%) translateY(3rem);
+    padding: .6rem 1.1rem; font-size: .88rem; border-radius: var(--radius-sm);
+    background: var(--text); color: var(--bg); opacity: 0;
+    transition: all .25s; pointer-events: none; z-index: 100;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .drop-hint { font-size: .74rem; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<main class="wrap editor-wrap">
+  <div class="editor-bar">
+    <h1 id="page-title">新建文章</h1>
+    <div class="editor-actions">
+      <a class="btn" href="/admin/">← 返回列表</a>
+      <button class="btn" id="save-draft">存为草稿</button>
+      <button class="btn btn-primary" id="save-pub">发布</button>
+    </div>
+  </div>
+
+  <div class="meta-grid">
+    <div class="field">
+      <label for="title">标题</label>
+      <input id="title" placeholder="给文章起个标题" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="slug">访问路径（slug）</label>
+      <input id="slug" placeholder="留空则根据标题自动生成" autocomplete="off">
+      <div class="hint" id="slug-hint">最终地址：/p/&lt;slug&gt;</div>
+    </div>
+    <div class="field">
+      <label for="summary">摘要（显示在列表页）</label>
+      <input id="summary" placeholder="一两句话概括这篇文章">
+    </div>
+    <div class="field">
+      <label for="tags">标签（逗号分隔）</label>
+      <input id="tags" placeholder="随笔,工具">
+    </div>
+  </div>
+
+  <div class="split">
+    <div class="pane">
+      <div class="pane-head">
+        <span>Markdown · 支持拖拽/粘贴图片</span>
+        <span class="tools">
+          <button type="button" data-ins="## ">H2</button>
+          <button type="button" data-ins="**粗体**">粗体</button>
+          <button type="button" data-ins="- 列表项">列表</button>
+          <button type="button" data-ins="> 引用">引用</button>
+          <button type="button" data-ins="```\n代码\n```">代码</button>
+          <button type="button" id="pick-img">图片</button>
+        </span>
+      </div>
+      <textarea id="md" placeholder="# 从这里开始写…
+
+支持标准 Markdown：标题、列表、引用、代码块、表格、图片。
+图片可以直接拖进来，或者粘贴截图。"></textarea>
+      <input type="file" id="file-input" accept="image/*" hidden>
+    </div>
+
+    <div class="pane">
+      <div class="pane-head">
+        <span>实时预览</span>
+        <span class="drop-hint" id="wordcount"></span>
+      </div>
+      <div class="preview"><div class="article-body" id="preview"></div></div>
+    </div>
+  </div>
+
+  <div class="status-line" id="status"></div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const postId = params.get("id");
+let dirty = false;
+let saving = false;
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+/* ---------- 极简 Markdown 渲染（预览用，与后端 marked 结果接近） ---------- */
+function renderMd(md) {
+  let s = String(md);
+  // 代码块先占位
+  const codes = [];
+  s = s.replace(/```(\w*)\n([\s\S]*?)```/g, (m, lang, code) => {
+    codes.push(`<pre><code>${code.replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))}</code></pre>`);
+    return `\u0000CODE${codes.length - 1}\u0000`;
+  });
+  s = s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  // 标题
+  s = s.replace(/^###### (.*)$/gm, "<h6>$1</h6>")
+       .replace(/^##### (.*)$/gm, "<h5>$1</h5>")
+       .replace(/^#### (.*)$/gm, "<h4>$1</h4>")
+       .replace(/^### (.*)$/gm, "<h3>$1</h3>")
+       .replace(/^## (.*)$/gm, "<h2>$1</h2>")
+       .replace(/^# (.*)$/gm, "<h1>$1</h1>");
+  // 引用
+  s = s.replace(/^> ?(.*)$/gm, "<blockquote>$1</blockquote>");
+  // 列表
+  s = s.replace(/^[-*] (.*)$/gm, "<li>$1</li>");
+  s = s.replace(/(<li>[\s\S]*?<\/li>)(?!\s*<li>)/g, "<ul>$1</ul>");
+  // 图片
+  s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1">');
+  // 链接
+  s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+  // 强调
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+       .replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>")
+       .replace(/`([^`]+)`/g, "<code>$1</code>");
+  // 段落
+  s = s.split(/\n{2,}/).map(b => {
+    const t = b.trim();
+    if (!t) return "";
+    if (/^<(h\d|ul|ol|blockquote|pre|img|hr)/.test(t)) return t;
+    return `<p>${t.replace(/\n/g, "<br>")}</p>`;
+  }).join("\n");
+  // 还原代码块
+  s = s.replace(/\u0000CODE(\d+)\u0000/g, (m, i) => codes[Number(i)]);
+  return s;
+}
+
+function updatePreview() {
+  const md = $("md").value;
+  $("preview").innerHTML = renderMd(md);
+  const cjk = (md.match(/[\u4e00-\u9fff]/g) || []).length;
+  const words = md.replace(/[\u4e00-\u9fff]/g, " ").split(/\s+/).filter(Boolean).length;
+  const min = Math.max(1, Math.ceil(cjk / 350 + words / 200));
+  $("wordcount").textContent = `${cjk} 字 · 约 ${min} 分钟`;
+}
+
+/* ---------- slug 提示 ---------- */
+function updateSlugHint() {
+  const s = $("slug").value.trim() || slugify($("title").value) || "(未填写)";
+  $("slug-hint").textContent = `最终地址：/p/${s}`;
+}
+function slugify(t) {
+  return String(t || "").toLowerCase().trim()
+    .replace(/[^\w\u4e00-\u9fa5-]+/g, "-")
+    .replace(/^-+|-+$/g, "").slice(0, 60);
+}
+
+/* ---------- 加载已有文章 ---------- */
+async function loadPost() {
+  if (!postId) { updatePreview(); return; }
+  const r = await fetch(`/api/posts/${postId}`);
+  if (r.status === 401) return location.href = "/admin/login.html";
+  if (!r.ok) { toast("文章不存在"); return; }
+  const p = await r.json();
+  $("page-title").textContent = "编辑文章";
+  $("title").value = p.title;
+  $("slug").value = p.slug;
+  $("summary").value = p.summary;
+  $("tags").value = (p.tags || []).join(",");
+  $("md").value = p.body;
+  updatePreview();
+  updateSlugHint();
+  renderStatus(p);
+}
+
+function renderStatus(p) {
+  if (!p) { $("status").innerHTML = ""; return; }
+  const pub = p.status === "published";
+  $("status").innerHTML = `
+    <span class="${pub ? "dot-ok" : "dot-warn"}"></span>
+    <span>${pub ? "已发布" : "草稿"}</span>
+    <span>·</span><span>创建于 ${(p.created_at || "").slice(0, 10)}</span>
+    <span>·</span><span>${p.views} 次浏览</span>
+    ${pub ? `<span>·</span><a href="/p/${encodeURIComponent(p.slug)}" target="_blank" style="color:var(--accent)">查看页面</a>` : ""}
+  `;
+}
+
+/* ---------- 保存 ---------- */
+async function save(status) {
+  if (saving) return;
+  const title = $("title").value.trim();
+  if (!title) { toast("请先填写标题"); $("title").focus(); return; }
+
+  saving = true;
+  document.querySelectorAll(".editor-actions .btn").forEach(b => b.disabled = true);
+
+  const payload = {
+    title,
+    slug: $("slug").value.trim(),
+    summary: $("summary").value.trim(),
+    tags: $("tags").value.split(",").map(s => s.trim()).filter(Boolean),
+    body: $("md").value,
+    status,
+  };
+
+  try {
+    const url = postId ? `/api/posts/${postId}` : "/api/posts";
+    const method = postId ? "PUT" : "POST";
+    const r = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "保存失败");
+
+    dirty = false;
+    toast(status === "published" ? "已发布" : "已保存为草稿");
+
+    if (!postId) {
+      location.href = `/admin/editor.html?id=${data.id}`;
+    } else {
+      $("slug").value = data.slug;
+      updateSlugHint();
+      const rr = await fetch(`/api/posts/${postId}`);
+      if (rr.ok) renderStatus(await rr.json());
+    }
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    saving = false;
+    document.querySelectorAll(".editor-actions .btn").forEach(b => b.disabled = false);
+  }
+}
+
+/* ---------- 图片上传 ---------- */
+async function uploadFile(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  toast("上传中…");
+  try {
+    const r = await fetch("/api/upload", { method: "POST", body: fd });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "上传失败");
+    insertText(`\n![${file.name}](${data.url})\n`);
+    toast("图片已插入");
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function insertText(text) {
+  const ta = $("md");
+  const s = ta.selectionStart;
+  const e = ta.selectionEnd;
+  ta.value = ta.value.slice(0, s) + text + ta.value.slice(e);
+  ta.selectionStart = ta.selectionEnd = s + text.length;
+  ta.focus();
+  updatePreview();
+  dirty = true;
+}
+
+/* ---------- 事件绑定 ---------- */
+$("md").addEventListener("input", () => { updatePreview(); dirty = true; });
+$("title").addEventListener("input", () => { updateSlugHint(); dirty = true; });
+$("slug").addEventListener("input", () => { updateSlugHint(); dirty = true; });
+
+$("save-draft").addEventListener("click", () => save("draft"));
+$("save-pub").addEventListener("click", () => save("published"));
+
+document.querySelectorAll("[data-ins]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const raw = btn.dataset.ins.replace(/\\n/g, "\n");
+    insertText(raw);
+  });
+});
+
+$("pick-img").addEventListener("click", () => $("file-input").click());
+$("file-input").addEventListener("change", e => {
+  uploadFile(e.target.files[0]);
+  e.target.value = "";
+});
+
+// 拖拽上传
+const mdEl = $("md");
+mdEl.addEventListener("dragover", e => { e.preventDefault(); mdEl.style.background = "var(--accent-soft)"; });
+mdEl.addEventListener("dragleave", () => { mdEl.style.background = "transparent"; });
+mdEl.addEventListener("drop", e => {
+  e.preventDefault();
+  mdEl.style.background = "transparent";
+  const f = e.dataTransfer.files[0];
+  if (f) uploadFile(f);
+});
+
+// 粘贴截图
+mdEl.addEventListener("paste", e => {
+  const items = e.clipboardData?.items || [];
+  for (const it of items) {
+    if (it.type.startsWith("image/")) {
+      e.preventDefault();
+      uploadFile(it.getAsFile());
+      return;
+    }
+  }
+});
+
+// Tab 插入两个空格
+mdEl.addEventListener("keydown", e => {
+  if (e.key === "Tab") {
+    e.preventDefault();
+    insertText("  ");
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+    e.preventDefault();
+    save("draft");
+  }
+});
+
+// 离开提醒
+window.addEventListener("beforeunload", e => {
+  if (dirty) { e.preventDefault(); e.returnValue = ""; }
+});
+
+loadPost();
+</script>
+</body>
+</html>
