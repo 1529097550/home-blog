@@ -25,3 +25,9 @@
 
 /
   Cache-Control: public, max-age=0, must-revalidate
+# ----------------------------
+# RSS 订阅源
+# ----------------------------
+/feed.xml
+  Content-Type: application/rss+xml; charset=utf-8
+  Cache-Control: public, max-age=3600

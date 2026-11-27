@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>个人博客</title>
   <meta name="description" content="记录一些想法、笔记和折腾过的技术细节。">
+  <meta name="color-scheme" content="light dark">
   <link rel="stylesheet" href="/assets/style.css">
+  <link rel="alternate" type="application/rss+xml" title="个人博客" href="/feed.xml">
 </head>
 <body data-page="home">
 
@@ -14,15 +16,22 @@
       <a class="brand" href="/">个人博客</a>
       <nav class="site-nav">
         <a href="/" aria-current="page">首页</a>
+        <a href="/feed.xml">RSS</a>
       </nav>
     </div>
   </header>
 
   <main class="wrap" id="app">
-    <!-- 内容由 assets/app.js 渲染；此处为无 JS 时的降级提示 -->
+    <!-- 内容由 /assets/app.js 渲染；此处为无 JS 时的降级提示 -->
     <noscript>
       <section class="hero"><h1>个人博客</h1></section>
       <p>本站需要启用 JavaScript 才能显示文章列表。</p>
+      <ul>
+        <li><a href="/post-hello-world.html">第一篇文章</a></li>
+        <li><a href="/post-tailscale-note.html">Tailscale 使用笔记</a></li>
+        <li><a href="/post-static-site-why.html">为什么我把博客做成了纯静态页</a></li>
+        <li><a href="/post-learning-notes.html">关于记笔记这件小事</a></li>
+      </ul>
     </noscript>
   </main>
 
@@ -33,7 +42,6 @@
     </div>
   </footer>
 
-  <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
   <script src="/assets/app.js"></script>
 </body>
 </html>

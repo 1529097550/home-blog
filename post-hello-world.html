@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>第一篇文章 · 个人博客</title>
-  <meta name="description" content="欢迎来到我的博客。">
+  <meta name="description" content="欢迎来到我的博客。这台机器由一台闲置的旧电脑充当家庭服务器，通过 Tailscale 从外网访问。">
+  <meta name="color-scheme" content="light dark">
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body data-page="post" data-slug="hello-world">
@@ -14,6 +15,7 @@
       <a class="brand" href="/">个人博客</a>
       <nav class="site-nav">
         <a href="/">首页</a>
+        <a href="/feed.xml">RSS</a>
       </nav>
     </div>
   </header>
@@ -23,11 +25,10 @@
       <article>
         <header class="article-header">
           <h1>第一篇文章</h1>
-          <div class="post-meta"><time datetime="2026-11-27">2026-11-27</time></div>
         </header>
-        <div class="article-body">
-          <p>欢迎来到我的博客。本站需要启用 JavaScript 才能显示完整内容。</p>
-        </div>
+        <p class="muted">欢迎来到我的博客。这台机器由一台闲置的旧电脑充当家庭服务器，通过 Tailscale 从外网访问。</p>
+        <p class="muted">本站需要启用 JavaScript 才能显示完整正文。</p>
+        <p><a class="back-link" href="/">← 返回首页</a></p>
       </article>
     </noscript>
   </main>
@@ -39,7 +40,6 @@
     </div>
   </footer>
 
-  <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
   <script src="/assets/app.js"></script>
 </body>
 </html>

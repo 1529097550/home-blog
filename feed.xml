@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>个人博客</title>
+    <link>https://home-blog-2z9.pages.dev/</link>
+    <description>记录一些想法、笔记和折腾过的技术细节。</description>
+    <language>zh-CN</language>
+    <lastBuildDate>Fri, 27 Nov 2026 22:00:00 +0800</lastBuildDate>
+    <atom:link href="https://home-blog-2z9.pages.dev/feed.xml" rel="self" type="application/rss+xml"/>
+
+    <item>
+      <title>第一篇文章</title>
+      <link>https://home-blog-2z9.pages.dev/post-hello-world.html</link>
+      <guid>https://home-blog-2z9.pages.dev/post-hello-world.html</guid>
+      <pubDate>Fri, 27 Nov 2026 00:00:00 +0800</pubDate>
+      <description>欢迎来到我的博客。这台机器由一台闲置的旧电脑充当家庭服务器，通过 Tailscale 从外网访问。</description>
+    </item>
+
+    <item>
+      <title>Tailscale 使用笔记：把两台机器连成内网</title>
+      <link>https://home-blog-2z9.pages.dev/post-tailscale-note.html</link>
+      <guid>https://home-blog-2z9.pages.dev/post-tailscale-note.html</guid>
+      <pubDate>Thu, 26 Nov 2026 00:00:00 +0800</pubDate>
+      <description>记录用 Tailscale 打通本机和家庭服务器的过程，以及踩过的坑：代理绕过、MagicDNS、serve 与 funnel 的区别。</description>
+    </item>
+
+    <item>
+      <title>为什么我把博客做成了纯静态页</title>
+      <link>https://home-blog-2z9.pages.dev/post-static-site-why.html</link>
+      <guid>https://home-blog-2z9.pages.dev/post-static-site-why.html</guid>
+      <pubDate>Wed, 25 Nov 2026 00:00:00 +0800</pubDate>
+      <description>从 WordPress 换成静态页面之后，维护成本降到几乎为零。聊聊这个决定背后的取舍。</description>
+    </item>
+
+    <item>
+      <title>关于记笔记这件小事</title>
+      <link>https://home-blog-2z9.pages.dev/post-learning-notes.html</link>
+      <guid>https://home-blog-2z9.pages.dev/post-learning-notes.html</guid>
+      <pubDate>Fri, 20 Nov 2026 00:00:00 +0800</pubDate>
+      <description>写下来的意义不在于保存，而在于逼迫自己把模糊的理解理清楚。</description>
+    </item>
+
+  </channel>
+</rss>
