@@ -1,0 +1,5 @@
+# Cloudflare Pages 重写规则
+# 只对「文章页」做兜底，避免把所有 404 都吞成 index.html
+# —— 这一点很关键：如果 /* 全部兜底，缺资源时会静默拿到 HTML，样式丢失且不报错
+
+/post-*   /index.html   200

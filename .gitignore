@@ -1,0 +1,15 @@
+﻿# 临时与预览文件
+.edge-tmp/
+_preview.png
+*.tmp
+*.bak
+
+# 系统与编辑器
+Thumbs.db
+.DS_Store
+desktop.ini
+.vscode/settings.json
+.idea/
+
+# 部署产物
+my-home-blog-deploy.zip

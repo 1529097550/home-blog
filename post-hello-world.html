@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第一篇文章 · 个人博客</title>
+  <meta name="description" content="欢迎来到我的博客。">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body data-page="post" data-slug="hello-world">
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/">个人博客</a>
+      <nav class="site-nav">
+        <a href="/">首页</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap" id="app">
+    <noscript>
+      <article>
+        <header class="article-header">
+          <h1>第一篇文章</h1>
+          <div class="post-meta"><time datetime="2026-11-27">2026-11-27</time></div>
+        </header>
+        <div class="article-body">
+          <p>欢迎来到我的博客。本站需要启用 JavaScript 才能显示完整内容。</p>
+        </div>
+      </article>
+    </noscript>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>© <span id="year">2026</span> 个人博客</span>
+      <span>由静态页面驱动</span>
+    </div>
+  </footer>
+
+  <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
+  <script src="/assets/app.js"></script>
+</body>
+</html>
