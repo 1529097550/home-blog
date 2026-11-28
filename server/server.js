@@ -190,24 +190,27 @@ function layout({ title, desc = "", body, page = "" }) {
 <meta name="description" content="${esc(desc)}">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/journal.css">
+${page === "post" ? '<script src="/assets/journal.js" defer></script>' : ""}
 <link rel="alternate" type="application/rss+xml" title="${esc(SITE_TITLE)}" href="/feed.xml">
 </head>
-<body data-page="${esc(page)}">
+<body class="journal" data-page="${esc(page)}">
+<a class="journal-skip" href="#app">跳到正文</a>
 <header class="site-header">
   <div class="wrap">
-    <a class="brand" href="/">${esc(SITE_TITLE)}</a>
-    <nav class="site-nav">
+    <a class="brand" href="/"><span class="journal-mark" aria-hidden="true">✳</span>${esc(SITE_TITLE)}</a>
+    <nav class="site-nav" aria-label="网站导航">
       <a href="/"${page === "home" ? ' aria-current="page"' : ""}>首页</a>
-      <a href="/feed.xml">RSS</a>
+      <a href="/archive"${page === "archive" ? ' aria-current="page"' : ""}>归档</a>
       <a href="/admin/">管理</a>
     </nav>
   </div>
 </header>
-<main class="wrap" id="app">${body}</main>
+<main class="wrap" id="app" tabindex="-1">${body}</main>
 <footer class="site-footer">
   <div class="wrap">
     <span>© ${new Date().getFullYear()} ${esc(SITE_TITLE)}</span>
-    <span>SQLite · Node.js</span>
+    <a href="/feed.xml">RSS 订阅 ↗</a>
   </div>
 </footer>
 </body>
@@ -218,7 +221,8 @@ function postCard(p) {
   return `<li class="post-card-item">
   <a class="post-card" href="/p/${urlSlug(p.slug)}">
     <h2>${esc(p.title)}</h2>
-    <p>${esc(p.summary)}</p>
+    <span class="journal-card-arrow" aria-hidden="true">↗</span>
+    ${p.summary ? `<p>${esc(p.summary)}</p>` : ""}
     <div class="post-meta">
       <time datetime="${esc(fmtDate(p.published_at || p.created_at))}">${esc(fmtDate(p.published_at || p.created_at))}</time>
       <span class="dot">·</span><span>${readingLabel(p.body)}阅读</span>
@@ -236,7 +240,14 @@ function handleHome(req, res, url) {
   const q = String(url.searchParams.get("q") || "").trim();
   const tag = String(url.searchParams.get("tag") || "").trim();
 
-  let rows = api.all("SELECT * FROM posts WHERE status=? ORDER BY published_at DESC", "published");
+  let rows = api.all("SELECT * FROM posts WHERE status=? ORDER BY published_at DESC, id DESC", "published");
+  const total = rows.length;
+  const filterUrl = value => {
+    const query = new URLSearchParams();
+    if (q) query.set("q", q);
+    if (value) query.set("tag", value);
+    return query.size ? `/?${esc(query.toString())}` : "/";
+  };
 
   const allTags = new Map();
   rows.forEach(p => tagsOf(p.tags).forEach(t => allTags.set(t, (allTags.get(t) || 0) + 1)));
@@ -252,31 +263,67 @@ function handleHome(req, res, url) {
     );
   }
 
-  const search = `<form class="search-wrap" method="get" action="/">
-    <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input type="search" name="q" class="search-input" value="${esc(q)}" placeholder="搜索文章标题或内容…">
+  const search = `<form class="search-wrap" role="search" method="get" action="/">
+    <input type="search" name="q" class="search-input" aria-label="搜索文章" value="${esc(q)}" placeholder="标题、标签或正文">
     ${tag ? `<input type="hidden" name="tag" value="${esc(tag)}">` : ""}
+    <button class="journal-button" type="submit">搜索</button>
   </form>`;
 
-  const tagBar = `<div class="filter-bar">
-    <a class="chip${!tag ? " is-active" : ""}" href="/">全部</a>
-    ${[...allTags.entries()].sort((a, b) => b[1] - a[1])
-      .map(([t, n]) => `<a class="chip${tag === t ? " is-active" : ""}" href="/?tag=${encodeURIComponent(t)}">${esc(t)}<span class="chip-count">${n}</span></a>`)
-      .join("")}
-  </div>`;
-
-  const info = `<div class="result-info">${(q || tag) ? `筛选出 ${rows.length} 篇` : `共 ${rows.length} 篇文章`}</div>`;
+  const filterChip = (label, value, count) => {
+    const active = tag === value;
+    return `<a class="chip${active ? " is-active" : ""}"${active ? ' aria-current="true"' : ""} href="${filterUrl(value)}">${esc(label)}${count == null ? "" : `<span class="chip-count">${count}</span>`}</a>`;
+  };
+  const tagBar = `<nav class="filter-bar" aria-label="按标签筛选">
+    ${filterChip("全部", "")}
+    ${[...allTags.entries()].sort((a, b) => b[1] - a[1]).map(([value, count]) => filterChip(value, value, count)).join("")}
+  </nav>`;
 
   const list = rows.length
     ? `<ul class="post-list">${rows.map(postCard).join("")}</ul>`
-    : `<div class="empty-state"><p>${q ? `没有找到包含「${esc(q)}」的文章` : "这里还没有文章"}</p></div>`;
+    : `<div class="empty-state"><p>${q || tag ? "没有符合条件的文章" : "这里还没有文章"}</p>${q || tag ? '<a href="/">清除筛选</a>' : ""}</div>`;
 
   sendHtml(res, 200, layout({
     title: SITE_TITLE,
     desc: SITE_SUBTITLE,
     page: "home",
-    body: `<section class="hero"><h1>${esc(SITE_TITLE)}</h1><p>${esc(SITE_SUBTITLE)}</p></section>
-      ${search}${tagBar}${info}${list}`,
+    body: `<section class="journal-hero" aria-labelledby="journal-title">
+      <div><h1 id="journal-title">${esc(SITE_TITLE)}</h1><p>${esc(SITE_SUBTITLE)}</p></div>
+      <a class="journal-hero-link" href="/archive">浏览归档 <span aria-hidden="true">↗</span></a>
+    </section>
+    <div class="journal-home-grid">
+      <section class="journal-catalog" aria-labelledby="catalog-title">
+        <header class="journal-section-head"><h2 id="catalog-title">${q || tag ? "筛选结果" : "最新文章"}</h2><span>${q || tag ? `${rows.length} / ${total}` : total} 篇</span></header>
+        ${list}
+      </section>
+      <aside class="journal-discover" aria-labelledby="discover-title">
+        <h2 id="discover-title">查找文章</h2>
+        ${search}
+        ${allTags.size ? `<h3>文章标签</h3>${tagBar}` : ""}
+      </aside>
+    </div>`,
+  }));
+}
+
+function handleArchive(res) {
+  const posts = api.all("SELECT * FROM posts WHERE status=? ORDER BY published_at DESC, id DESC", "published");
+  const years = new Map();
+  for (const post of posts) {
+    const year = fmtDate(post.published_at || post.created_at).slice(0, 4);
+    if (!years.has(year)) years.set(year, []);
+    years.get(year).push(post);
+  }
+  const groups = [...years].map(([year, entries]) => `<section class="journal-year">
+    <header class="journal-section-head"><h2>${esc(year || "未注明日期")}</h2><span>${entries.length} 篇</span></header>
+    <ul>${entries.map(post => {
+      const date = fmtDate(post.published_at || post.created_at);
+      return `<li><a href="/p/${urlSlug(post.slug)}"><time datetime="${esc(date)}">${esc(date.slice(5))}</time><span>${esc(post.title)}</span><span aria-hidden="true">↗</span></a></li>`;
+    }).join("")}</ul>
+  </section>`).join("");
+  sendHtml(res, 200, layout({
+    title: `文章归档 · ${SITE_TITLE}`,
+    page: "archive",
+    body: `<header class="journal-page-head"><h1>文章归档</h1><p>共 ${posts.length} 篇已发布文章</p></header>
+      ${groups || '<div class="empty-state">这里还没有文章</div>'}`,
   }));
 }
 
@@ -301,10 +348,14 @@ function handlePost(req, res, slug) {
     .filter(x => x.id !== p.id && tagsOf(x.tags).some(t => myTags.includes(t)))
     .slice(0, 3);
 
-  const tocHtml = toc.length >= 2 ? `<nav class="toc" aria-label="目录">
-    <p class="toc-title">目录</p>
-    <ul>${toc.map(t => `<li class="toc-lv${t.level}"><a href="#${t.id}">${esc(t.text)}</a></li>`).join("")}</ul>
-  </nav>` : "";
+  const tocHtml = toc.length ? `<aside class="journal-outline">
+    <details open>
+      <summary>本文目录 <span>${toc.length} 节</span></summary>
+      <nav class="toc" aria-label="本文目录">
+        <ul>${toc.map(t => `<li class="toc-lv${t.level}"><a href="#${t.id}">${esc(t.text).replace(/&amp;(amp|lt|gt|quot|#39);/g, "&$1;")}</a></li>`).join("")}</ul>
+      </nav>
+    </details>
+  </aside>` : "";
 
   sendHtml(res, 200, layout({
     title: `${p.title} · ${SITE_TITLE}`,
@@ -321,9 +372,9 @@ function handlePost(req, res, slug) {
           ${myTags.map(t => `<a class="tag" href="/?tag=${encodeURIComponent(t)}">${esc(t)}</a>`).join("")}
         </div>
       </header>
-      <div class="article-layout">
-        <div class="article-body">${html}</div>
+      <div class="article-layout${toc.length ? ' has-outline' : ''}">
         ${tocHtml}
+        <div class="article-body">${html}</div>
       </div>
       <footer class="article-footer">
         <nav class="pager">
@@ -603,6 +654,7 @@ const server = http.createServer(async (req, res) => {
 
     /* ---------- 站点 ---------- */
     if (pathname === "/") return handleHome(req, res, url);
+    if (pathname === "/archive" || pathname === "/archive/") return handleArchive(res);
     if (pathname === "/feed.xml") return handleFeed(req, res);
     if (pathname === "/sitemap.xml") return handleSitemap(req, res);
     if (pathname === "/health") {

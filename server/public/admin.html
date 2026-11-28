@@ -63,8 +63,9 @@
   .empty { padding: 3rem 1rem; text-align: center; color: var(--text-muted);
            border: 1px dashed var(--rule); border-radius: var(--radius); }
 </style>
+<link rel="stylesheet" href="/assets/journal.css">
 </head>
-<body>
+<body class="journal journal-admin">
 <main class="wrap">
   <div class="admin-head">
     <h1>文章管理</h1>
@@ -117,7 +118,7 @@ async function load() {
           </span>
           <span>${esc((p.created_at || "").slice(0, 10))}</span>
           <span>·</span>
-          <span>${p.readingTime} 分钟</span>
+          <span>${esc(p.readingTime)}</span>
           <span>·</span>
           <span>${p.views} 浏览</span>
           <span>·</span>
