@@ -197,6 +197,7 @@ ${page === "post" ? '<script src="/assets/journal.js" defer></script>' : ""}
 <body class="journal" data-page="${esc(page)}">
 <a class="journal-skip" href="#app">跳到正文</a>
 <header class="site-header">
+  ${page === "post" ? '<div class="journal-progress" aria-hidden="true"></div>' : ""}
   <div class="wrap">
     <a class="brand" href="/">${esc(SITE_TITLE)}</a>
     <nav class="site-nav" aria-label="网站导航">
@@ -217,9 +218,9 @@ ${page === "post" ? '<script src="/assets/journal.js" defer></script>' : ""}
 </html>`;
 }
 
-function postCard(post) {
+function postCard(post, featured = false) {
   const date = esc(fmtDate(post.published_at || post.created_at));
-  return `<li class="post-card-item">
+  return `<li class="post-card-item${featured ? " journal-featured" : ""}">
   <a class="post-card" href="/p/${urlSlug(post.slug)}">
     <time class="journal-date" datetime="${date}">${date}</time>
     <div class="journal-entry">
@@ -244,10 +245,11 @@ function handleHome(req, res, url) {
 
   let rows = api.all("SELECT * FROM posts WHERE status=? ORDER BY published_at DESC, id DESC", "published");
   const total = rows.length;
-  const filterUrl = value => {
+  const pageUrl = (selectedTag, page = 1) => {
     const query = new URLSearchParams();
     if (q) query.set("q", q);
-    if (value) query.set("tag", value);
+    if (selectedTag) query.set("tag", selectedTag);
+    if (page > 1) query.set("page", String(page));
     return query.size ? `/?${esc(query.toString())}` : "/";
   };
 
@@ -273,15 +275,26 @@ function handleHome(req, res, url) {
 
   const filterChip = (label, value, count) => {
     const active = tag === value;
-    return `<a class="chip${active ? " is-active" : ""}"${active ? ' aria-current="true"' : ""} href="${filterUrl(value)}">${esc(label)}${count == null ? "" : `<span class="chip-count">${count}</span>`}</a>`;
+    return `<a class="chip${active ? " is-active" : ""}"${active ? ' aria-current="true"' : ""} href="${pageUrl(value)}">${esc(label)}${count == null ? "" : `<span class="chip-count">${count}</span>`}</a>`;
   };
   const tagBar = `<nav class="filter-bar" aria-label="按标签筛选">
     ${filterChip("全部", "")}
     ${[...allTags.entries()].sort((a, b) => b[1] - a[1]).map(([value, count]) => filterChip(value, value, count)).join("")}
   </nav>`;
 
+  const pageSize = 8;
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  const requestedPage = Number(url.searchParams.get("page"));
+  const page = Number.isSafeInteger(requestedPage) ? Math.min(pageCount, Math.max(1, requestedPage)) : 1;
+  const latest = !q && !tag && page === 1 ? rows[0] : null;
+  const visible = rows.slice((page - 1) * pageSize, page * pageSize);
+  const pagination = pageCount > 1 ? `<nav class="journal-pagination" aria-label="文章分页">
+    ${page > 1 ? `<a href="${pageUrl(tag, page - 1)}" rel="prev">← 上一页</a>` : '<span></span>'}
+    <span>第 ${page} / ${pageCount} 页</span>
+    ${page < pageCount ? `<a href="${pageUrl(tag, page + 1)}" rel="next">下一页 →</a>` : '<span></span>'}
+  </nav>` : "";
   const list = rows.length
-    ? `<ul class="post-list">${rows.map(postCard).join("")}</ul>`
+    ? `<ul class="post-list">${visible.map(post => postCard(post, post === latest)).join("")}</ul>${pagination}`
     : `<div class="empty-state"><p>${q || tag ? "没有符合条件的文章" : "这里还没有文章"}</p>${q || tag ? '<a href="/">清除筛选</a>' : ""}</div>`;
 
   sendHtml(res, 200, layout({
@@ -289,8 +302,11 @@ function handleHome(req, res, url) {
     desc: SITE_SUBTITLE,
     page: "home",
     body: `<section class="journal-hero" aria-labelledby="journal-title">
-      <h1 id="journal-title">${esc(SITE_TITLE)}</h1>
-      <p>${esc(SITE_SUBTITLE)}</p>
+      <div>
+        <h1 id="journal-title">${esc(SITE_TITLE)}</h1>
+        <p>${esc(SITE_SUBTITLE)}</p>
+      </div>
+      <a class="journal-archive-link" href="/archive">浏览归档 <span aria-hidden="true">↗</span></a>
     </section>
     <div class="journal-home-grid">
       <aside class="journal-discover" aria-labelledby="discover-title">
@@ -300,6 +316,7 @@ function handleHome(req, res, url) {
       </aside>
       <section class="journal-catalog" aria-labelledby="catalog-title">
         <header class="journal-section-head"><h2 id="catalog-title">${q || tag ? "筛选结果" : "最新文章"}</h2><span>${q || tag ? `${rows.length} / ${total}` : total} 篇</span></header>
+        ${rows.length && (q || tag) ? '<a class="journal-clear" href="/">清除筛选</a>' : ""}
         ${list}
       </section>
     </div>`,

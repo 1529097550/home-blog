@@ -35,6 +35,15 @@
 .journal-skip { position: fixed; top: .5rem; left: .5rem; z-index: 30; padding: .5rem 1rem; transform: translateY(-200%); background: var(--card); color: var(--accent); }
 .journal-skip:focus { transform: none; }
 .journal .site-header { background: var(--bg); backdrop-filter: none; }
+.journal-progress {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
 .journal .site-header .wrap { min-height: 4rem; flex-wrap: wrap; gap: .4rem 1rem; }
 .journal .brand { white-space: normal; }
 .journal .site-nav { gap: clamp(.7rem, 3vw, 1.65rem); }
@@ -44,8 +53,16 @@
 .journal-hero {
   margin-top: clamp(2.5rem, 8vw, 6.2rem);
   padding-bottom: clamp(1.75rem, 5vw, 3rem);
-  border-bottom: 2px solid var(--text);
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 1rem 2rem;
 }
+
+.journal-archive-link { color: var(--accent); font-size: .9rem; text-underline-offset: .24em; }
+.journal-archive-link span { margin-left: .25rem; }
 
 .journal-hero h1, .journal-page-head h1, .journal .article-header h1 {
   font: 720 clamp(2rem, 5.5vw, 3.55rem)/1.17 var(--display);
@@ -71,6 +88,24 @@
   box-shadow: none;
 }
 .journal .post-card:hover { transform: none; box-shadow: none; }
+.journal .journal-featured { padding-block: .75rem; }
+.journal .journal-featured .post-card {
+  padding: clamp(1rem, 3vw, 1.65rem);
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+}
+.journal-featured .journal-entry h3 { font-size: clamp(1.2rem, 3vw, 1.62rem); }
+.journal-pagination {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: .6rem;
+  align-items: center;
+  padding-block: 1rem;
+  color: var(--text-muted);
+  font-size: .85rem;
+}
+.journal-pagination a { color: var(--accent); text-underline-offset: .22em; }
+.journal-pagination a[rel="next"] { justify-self: end; }
 .journal .post-card:is(:hover, :focus-visible) h3 { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; }
 .journal-date, .journal-year time { font: .79rem/1.5 var(--date-font); color: var(--text-muted); }
 .journal-date { margin-top: .25rem; }
@@ -78,8 +113,14 @@
 .journal .journal-entry p { margin: 0 0 .55rem; overflow-wrap: anywhere; }
 .journal .tag { color: var(--accent); border-radius: var(--radius-sm); }
 .journal .empty-state { margin: .85rem 0 1.5rem; }
-.journal .empty-state a { color: var(--accent); }
-.journal-discover { padding-left: 1.25rem; border-left: 1px solid var(--rule); }
+.journal .empty-state a, .journal-clear { color: var(--accent); }
+.journal-clear { display: inline-block; margin-top: .4rem; font-size: .84rem; text-underline-offset: .22em; }
+.journal-discover {
+  padding: 1rem;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
 .journal-discover h3 { margin: 1.25rem 0 .5rem; font-size: .84rem; }
 .journal .search-wrap { gap: .35rem; margin: .72rem 0 0; }
 .journal .search-input { min-width: 0; padding: .42rem .55rem; border-radius: var(--radius-sm); font-size: .84rem; box-shadow: none; }
