@@ -198,7 +198,7 @@ ${page === "post" ? '<script src="/assets/journal.js" defer></script>' : ""}
 <a class="journal-skip" href="#app">跳到正文</a>
 <header class="site-header">
   <div class="wrap">
-    <a class="brand" href="/"><span class="journal-mark" aria-hidden="true">✳</span>${esc(SITE_TITLE)}</a>
+    <a class="brand" href="/">${esc(SITE_TITLE)}</a>
     <nav class="site-nav" aria-label="网站导航">
       <a href="/"${page === "home" ? ' aria-current="page"' : ""}>首页</a>
       <a href="/archive"${page === "archive" ? ' aria-current="page"' : ""}>归档</a>
@@ -217,17 +217,19 @@ ${page === "post" ? '<script src="/assets/journal.js" defer></script>' : ""}
 </html>`;
 }
 
-function postCard(p) {
+function postCard(post) {
+  const date = esc(fmtDate(post.published_at || post.created_at));
   return `<li class="post-card-item">
-  <a class="post-card" href="/p/${urlSlug(p.slug)}">
-    <h2>${esc(p.title)}</h2>
-    <span class="journal-card-arrow" aria-hidden="true">↗</span>
-    ${p.summary ? `<p>${esc(p.summary)}</p>` : ""}
-    <div class="post-meta">
-      <time datetime="${esc(fmtDate(p.published_at || p.created_at))}">${esc(fmtDate(p.published_at || p.created_at))}</time>
-      <span class="dot">·</span><span>${readingLabel(p.body)}阅读</span>
-      <span class="dot">·</span><span>${p.views} 次浏览</span>
-      ${tagsOf(p.tags).map(t => `<span class="tag">${esc(t)}</span>`).join("")}
+  <a class="post-card" href="/p/${urlSlug(post.slug)}">
+    <time class="journal-date" datetime="${date}">${date}</time>
+    <div class="journal-entry">
+      <h3>${esc(post.title)}</h3>
+      ${post.summary ? `<p>${esc(post.summary)}</p>` : ""}
+      <div class="post-meta">
+        <span>${readingLabel(post.body)}阅读</span>
+        <span class="dot" aria-hidden="true">·</span><span>${post.views} 次浏览</span>
+        ${tagsOf(post.tags).map(tag => `<span class="tag">${esc(tag)}</span>`).join("")}
+      </div>
     </div>
   </a>
 </li>`;
@@ -287,19 +289,19 @@ function handleHome(req, res, url) {
     desc: SITE_SUBTITLE,
     page: "home",
     body: `<section class="journal-hero" aria-labelledby="journal-title">
-      <div><h1 id="journal-title">${esc(SITE_TITLE)}</h1><p>${esc(SITE_SUBTITLE)}</p></div>
-      <a class="journal-hero-link" href="/archive">浏览归档 <span aria-hidden="true">↗</span></a>
+      <h1 id="journal-title">${esc(SITE_TITLE)}</h1>
+      <p>${esc(SITE_SUBTITLE)}</p>
     </section>
     <div class="journal-home-grid">
-      <section class="journal-catalog" aria-labelledby="catalog-title">
-        <header class="journal-section-head"><h2 id="catalog-title">${q || tag ? "筛选结果" : "最新文章"}</h2><span>${q || tag ? `${rows.length} / ${total}` : total} 篇</span></header>
-        ${list}
-      </section>
       <aside class="journal-discover" aria-labelledby="discover-title">
         <h2 id="discover-title">查找文章</h2>
         ${search}
         ${allTags.size ? `<h3>文章标签</h3>${tagBar}` : ""}
       </aside>
+      <section class="journal-catalog" aria-labelledby="catalog-title">
+        <header class="journal-section-head"><h2 id="catalog-title">${q || tag ? "筛选结果" : "最新文章"}</h2><span>${q || tag ? `${rows.length} / ${total}` : total} 篇</span></header>
+        ${list}
+      </section>
     </div>`,
   }));
 }
