@@ -211,4 +211,12 @@ function readingLabel(md) {
   return `${Math.ceil(minutes)} 分钟`;
 }
 
-module.exports = { render, inline, esc, withToc, readingTime, readingLabel };
+/** 字数统计：中文按字计，英文按词计 */
+function wordCount(md) {
+  const text = String(md || "");
+  const cjk = (text.match(/[\u4e00-\u9fff]/g) || []).length;
+  const words = text.replace(/[\u4e00-\u9fff]/g, " ").split(/\s+/).filter(Boolean).length;
+  return cjk + words;
+}
+
+module.exports = { render, inline, esc, withToc, readingTime, readingLabel, wordCount };

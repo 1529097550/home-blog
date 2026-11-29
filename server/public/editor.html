@@ -229,8 +229,7 @@ function updatePreview() {
   $("preview").innerHTML = renderMd(md);
   const cjk = (md.match(/[\u4e00-\u9fff]/g) || []).length;
   const words = md.replace(/[\u4e00-\u9fff]/g, " ").split(/\s+/).filter(Boolean).length;
-  const min = Math.max(1, Math.ceil(cjk / 350 + words / 200));
-  $("wordcount").textContent = `${cjk} 字 · 约 ${min} 分钟`;
+  $("wordcount").textContent = `${cjk + words} 字`;
 }
 
 /* ---------- slug 提示 ---------- */

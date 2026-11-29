@@ -180,71 +180,15 @@ console.log(`[db] 存储后端：${backend}  数据目录：${DATA_DIR}`);
    ============================================================ */
 const n = api.get("SELECT COUNT(*) AS n FROM posts").n;
 if (n === 0) {
-  const now = new Date().toISOString();
-  const seeds = [
-    {
-      slug: "hello-world",
-      title: "第一篇文章",
-      summary: "欢迎来到我的博客。现在它是个真正的动态站点了。",
-      tags: "开始,随笔",
-      body: `## 为什么要自建
-
-主要有三个原因：
-
-- 内容完全归自己所有，不受平台规则限制；
-- 不需要每月付托管费，硬件本来就是闲置的；
-- 折腾的过程本身就是目的。
-
-## 现在的架构
-
-\`\`\`
-浏览器 → Tailscale → home-server:3000 → Node.js → SQLite
-\`\`\`
-
-文章存在数据库里，可以在 [/admin/](/admin/) 后台直接写，不用改代码。
-
-## 和之前静态版的区别
-
-| 项目 | 静态版 | 动态版 |
-|---|---|---|
-| 写文章 | 改 \`app.js\` 再推送 | 后台点几下 |
-| 数据 | 硬编码在文件里 | SQLite 数据库 |
-| 图片 | 手动放文件 | 拖拽上传 |
-
-> 简单的东西不容易坏，坏了也容易修。但能自己写文章，才叫博客。`,
-    },
-    {
-      slug: "tailscale-note",
-      title: "Tailscale 使用笔记",
-      summary: "用 Tailscale 打通本机和家庭服务器的过程，以及踩过的坑。",
-      tags: "网络,工具",
-      body: `Tailscale 基于 WireGuard，两台设备登录同一账号后自动组成虚拟内网，IP 落在 \`100.64.0.0/10\` 段。
-
-## 最关键的一步：让浏览器绕过代理
-
-本地开着系统代理时，浏览器会尝试通过代理访问 \`100.x.x.x\`，结果返回 502。而 curl 加 \`--noproxy "*"\` 反而正常，很容易误判成服务端故障。
-
-解决办法是在代理绕过列表里加上 \`100.*\` 和 \`*.ts.net\`。
-
-## serve 和 funnel 的区别
-
-| 命令 | 可见范围 |
-|---|---|
-| \`tailscale serve\` | 仅 Tailscale 内网 |
-| \`tailscale funnel\` | 公网可见 |
-
-> 先 serve 通了再考虑 funnel，别一上来就暴露公网。`,
-    },
-  ];
-
+  const seeds = require("./seed-data");
   for (const s of seeds) {
+    const iso = new Date(s.published).toISOString();
     api.run(
       `INSERT INTO posts (slug,title,summary,body,tags,status,created_at,updated_at,published_at)
        VALUES (?,?,?,?,?,?,?,?,?)`,
-      s.slug, s.title, s.summary, s.body, s.tags, "published", now, now, now
+      s.slug, s.title, s.summary, s.body, s.tags, "published", iso, iso, iso
     );
   }
   console.log(`[db] 已写入示例文章 ${seeds.length} 篇`);
 }
-
 module.exports = { api, DATA_DIR, backend };

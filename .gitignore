@@ -1,4 +1,4 @@
-﻿# 临时与预览文件
+# 临时与预览文件
 .edge-tmp/
 _preview.png
 *.tmp
@@ -22,3 +22,4 @@ server/.env
 server/_out.log
 server/_err.log
 server/package-lock.json
+_shots/

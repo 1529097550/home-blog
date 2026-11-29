@@ -13,7 +13,7 @@ const crypto = require("node:crypto");
 const { URL } = require("node:url");
 
 const { api, DATA_DIR, backend } = require("./db");
-const { render, esc, withToc, readingLabel } = require("./markdown");
+const { render, esc, withToc, readingLabel, wordCount } = require("./markdown");
 const auth = require("./auth");
 
 /* ============================================================
@@ -50,8 +50,43 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 /* ============================================================
    工具
    ============================================================ */
+// 数据库里存的是 ISO(UTC) 字符串，展示时统一换算到本地时区，
+// 避免出现「11.28 的显示成 11.29」这种偏差。
+const DISPLAY_TZ = process.env.DISPLAY_TZ || "Asia/Shanghai";
+const dtFormatter = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: DISPLAY_TZ,
+  year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+function dateParts(s) {
+  if (!s) return null;
+  const d = new Date(String(s));
+  if (Number.isNaN(d.getTime())) return null;
+  const parts = {};
+  for (const p of dtFormatter.formatToParts(d)) parts[p.type] = p.value;
+  return parts;
+}
+
+/** 2026-11-28 */
 function fmtDate(s) {
+  const p = dateParts(s);
+  if (p) return `${p.year}-${p.month}-${p.day}`;
   return s ? String(s).slice(0, 10) : "";
+}
+
+/** 11-28 14:35 */
+function fmtDateTime(s) {
+  const p = dateParts(s);
+  if (p) return `${p.month}-${p.day} ${p.hour}:${p.minute}`;
+  return s ? String(s).slice(0, 16).replace("T", " ") : "";
+}
+
+/** 2026-11-28 14:35 */
+function fmtFullDateTime(s) {
+  const p = dateParts(s);
+  if (p) return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+  return s ? String(s).slice(0, 16).replace("T", " ") : "";
 }
 
 function tagsOf(t) {
@@ -203,6 +238,8 @@ ${page === "post" ? '<script src="/assets/journal.js" defer></script>' : ""}
     <nav class="site-nav" aria-label="网站导航">
       <a href="/"${page === "home" ? ' aria-current="page"' : ""}>首页</a>
       <a href="/archive"${page === "archive" ? ' aria-current="page"' : ""}>归档</a>
+      <a href="/tags"${page === "tags" ? ' aria-current="page"' : ""}>标签</a>
+      <a href="/about"${page === "about" ? ' aria-current="page"' : ""}>关于</a>
       <a href="/admin/">管理</a>
     </nav>
   </div>
@@ -211,7 +248,12 @@ ${page === "post" ? '<script src="/assets/journal.js" defer></script>' : ""}
 <footer class="site-footer">
   <div class="wrap">
     <span>© ${new Date().getFullYear()} ${esc(SITE_TITLE)}</span>
-    <a href="/feed.xml">RSS 订阅 ↗</a>
+    <nav class="journal-footnav" aria-label="页脚导航">
+      <a href="/archive">归档</a>
+      <a href="/tags">标签</a>
+      <a href="/about">关于</a>
+      <a href="/feed.xml">RSS</a>
+    </nav>
   </div>
 </footer>
 </body>
@@ -219,15 +261,17 @@ ${page === "post" ? '<script src="/assets/journal.js" defer></script>' : ""}
 }
 
 function postCard(post, featured = false) {
-  const date = esc(fmtDate(post.published_at || post.created_at));
+  const raw = post.published_at || post.created_at;
+  const date = esc(fmtDate(raw));
+  const stamp = esc(fmtDateTime(raw));
   return `<li class="post-card-item${featured ? " journal-featured" : ""}">
   <a class="post-card" href="/p/${urlSlug(post.slug)}">
-    <time class="journal-date" datetime="${date}">${date}</time>
+    <time class="journal-date" datetime="${esc(raw)}">${stamp}</time>
     <div class="journal-entry">
       <h3>${esc(post.title)}</h3>
       ${post.summary ? `<p>${esc(post.summary)}</p>` : ""}
       <div class="post-meta">
-        <span>${readingLabel(post.body)}阅读</span>
+        <span>${wordCount(post.body)} 字</span>
         <span class="dot" aria-hidden="true">·</span><span>${post.views} 次浏览</span>
         ${tagsOf(post.tags).map(tag => `<span class="tag">${esc(tag)}</span>`).join("")}
       </div>
@@ -297,6 +341,19 @@ function handleHome(req, res, url) {
     ? `<ul class="post-list">${visible.map(post => postCard(post, post === latest)).join("")}</ul>${pagination}`
     : `<div class="empty-state"><p>${q || tag ? "没有符合条件的文章" : "这里还没有文章"}</p>${q || tag ? '<a href="/">清除筛选</a>' : ""}</div>`;
 
+  const latestPost = rows[0];
+  const statsLine = `<p class="journal-stats">
+    <span><b>${total}</b> 篇文章</span>
+    <span><b>${allTags.size}</b> 个标签</span>
+    ${latestPost ? `<span>最近更新 <time datetime="${esc(latestPost.published_at || latestPost.created_at)}">${esc(fmtDate(latestPost.published_at || latestPost.created_at))}</time></span>` : ""}
+  </p>`;
+
+  const hot = rows.slice().sort((a, b) => (b.views || 0) - (a.views || 0)).filter(p => p.views > 0).slice(0, 5);
+  const hotList = hot.length ? `<section class="journal-hot" aria-labelledby="hot-title">
+    <h3 id="hot-title">热门文章</h3>
+    <ol>${hot.map((p, i) => `<li><a href="/p/${urlSlug(p.slug)}"><span class="journal-hot-rank">${i + 1}</span>${esc(p.title)}</a></li>`).join("")}</ol>
+  </section>` : "";
+
   sendHtml(res, 200, layout({
     title: SITE_TITLE,
     desc: SITE_SUBTITLE,
@@ -305,6 +362,7 @@ function handleHome(req, res, url) {
       <div>
         <h1 id="journal-title">${esc(SITE_TITLE)}</h1>
         <p>${esc(SITE_SUBTITLE)}</p>
+        ${statsLine}
       </div>
       <a class="journal-archive-link" href="/archive">浏览归档 <span aria-hidden="true">↗</span></a>
     </section>
@@ -313,6 +371,7 @@ function handleHome(req, res, url) {
         <h2 id="discover-title">查找文章</h2>
         ${search}
         ${allTags.size ? `<h3>文章标签</h3>${tagBar}` : ""}
+        ${hotList}
       </aside>
       <section class="journal-catalog" aria-labelledby="catalog-title">
         <header class="journal-section-head"><h2 id="catalog-title">${q || tag ? "筛选结果" : "最新文章"}</h2><span>${q || tag ? `${rows.length} / ${total}` : total} 篇</span></header>
@@ -343,6 +402,49 @@ function handleArchive(res) {
     page: "archive",
     body: `<header class="journal-page-head"><h1>文章归档</h1><p>共 ${posts.length} 篇已发布文章</p></header>
       ${groups || '<div class="empty-state">这里还没有文章</div>'}`,
+  }));
+}
+
+function tagCounts() {
+  const posts = api.all("SELECT tags FROM posts WHERE status=?", "published");
+  const counts = new Map();
+  posts.forEach(post => tagsOf(post.tags).forEach(tag => counts.set(tag, (counts.get(tag) || 0) + 1)));
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-CN"));
+}
+
+function handleTags(res) {
+  const tags = tagCounts();
+  const cloud = tags.length
+    ? `<div class="journal-tagcloud">${tags.map(([tag, count]) => `<a class="journal-tagcloud-item" href="/?tag=${encodeURIComponent(tag)}">${esc(tag)}<span>${count}</span></a>`).join("")}</div>`
+    : `<div class="empty-state">还没有标签</div>`;
+  sendHtml(res, 200, layout({
+    title: `标签 · ${SITE_TITLE}`,
+    page: "tags",
+    body: `<header class="journal-page-head"><h1>标签</h1><p>共 ${tags.length} 个标签，点击查看该主题下的文章</p></header>
+      ${cloud}`,
+  }));
+}
+
+function handleAbout(res) {
+  const posts = api.all("SELECT body FROM posts WHERE status=?", "published");
+  const words = posts.reduce((sum, post) => sum + wordCount(post.body), 0);
+  const tags = tagCounts();
+  const about = process.env.SITE_ABOUT
+    || `${SITE_TITLE}是一个自己搭建的博客，用来记录想法、笔记和折腾过的技术细节。\n\n本站不使用任何前端框架，由 Node.js 提供服务端渲染，文章数据保存在 SQLite 中，可以直接在后台写作和发布。`;
+  const paragraphs = String(about).split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
+  sendHtml(res, 200, layout({
+    title: `关于 · ${SITE_TITLE}`,
+    page: "about",
+    body: `<header class="journal-page-head"><h1>关于</h1></header>
+      <div class="journal-about">
+        ${paragraphs}
+        <dl class="journal-about-stats">
+          <div><dt>文章</dt><dd>${posts.length} 篇</dd></div>
+          <div><dt>标签</dt><dd>${tags.length} 个</dd></div>
+          <div><dt>总字数</dt><dd>${words.toLocaleString("zh-CN")} 字</dd></div>
+        </dl>
+        <p class="journal-about-links"><a href="/feed.xml">RSS 订阅</a> · <a href="/archive">文章归档</a> · <a href="/tags">全部标签</a></p>
+      </div>`,
   }));
 }
 
@@ -385,8 +487,8 @@ function handlePost(req, res, slug) {
         <a class="back-link" href="/">← 返回首页</a>
         <h1>${esc(p.title)}</h1>
         <div class="post-meta">
-          <time datetime="${esc(fmtDate(p.published_at))}">${esc(fmtDate(p.published_at))}</time>
-          <span class="dot">·</span><span>${readingLabel(p.body)}阅读</span>
+          <span>发布于 <time datetime="${esc(p.published_at || p.created_at)}">${esc(fmtFullDateTime(p.published_at || p.created_at))}</time></span>
+          <span class="dot">·</span><span>${wordCount(p.body)} 字</span>
           <span class="dot">·</span><span>${p.views} 次浏览</span>
           ${myTags.map(t => `<a class="tag" href="/?tag=${encodeURIComponent(t)}">${esc(t)}</a>`).join("")}
         </div>
@@ -401,8 +503,7 @@ function handlePost(req, res, slug) {
           ${next ? `<a class="pager-item pager-next" href="/p/${urlSlug(next.slug)}"><span class="pager-label">下一篇 →</span><span class="pager-title">${esc(next.title)}</span></a>` : "<span></span>"}
         </nav>
         ${related.length ? `<section class="related"><p class="related-title">相关文章</p><ul>
-          ${related.map(r => `<li><a href="/p/${urlSlug(r.slug)}">${esc(r.title)}</a><time>${esc(fmtDate(r.published_at))}</time></li>`).join("")}
-        </ul></section>` : ""}
+          ${related.map(r => `<li><a href="/p/${urlSlug(r.slug)}">${esc(r.title)}</a><time>${esc(fmtDate(r.published_at))}</time></li>`).join("")}        </ul></section>` : ""}
         <p class="article-end"><a class="back-link" href="/">← 返回首页</a></p>
       </footer>
     </article>`,
@@ -482,7 +583,7 @@ async function handleApi(req, res, url, pathname) {
   if (pathname === "/api/posts" && method === "GET") {
     const rows = api.all("SELECT * FROM posts ORDER BY created_at DESC");
     return sendJson(res, 200, rows.map(r => ({
-      ...r, tags: tagsOf(r.tags), readingTime: readingLabel(r.body),
+      ...r, tags: tagsOf(r.tags), wordCount: wordCount(r.body),
     })));
   }
 
@@ -604,6 +705,9 @@ function handleSitemap(req, res) {
   send(res, 200, `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${SITE_URL}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>${SITE_URL}/archive</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>${SITE_URL}/tags</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>${SITE_URL}/about</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
 ${urls}
 </urlset>`, { "Content-Type": "application/xml; charset=utf-8" });
 }
@@ -674,6 +778,8 @@ const server = http.createServer(async (req, res) => {
     /* ---------- 站点 ---------- */
     if (pathname === "/") return handleHome(req, res, url);
     if (pathname === "/archive" || pathname === "/archive/") return handleArchive(res);
+    if (pathname === "/tags" || pathname === "/tags/") return handleTags(res);
+    if (pathname === "/about" || pathname === "/about/") return handleAbout(res);
     if (pathname === "/feed.xml") return handleFeed(req, res);
     if (pathname === "/sitemap.xml") return handleSitemap(req, res);
     if (pathname === "/health") {
